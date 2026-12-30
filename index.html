@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flick Penalty Pro</title>
+  <!-- GamePix SDK (loaded automatically by GamePix in production, safe if offline/blocked) -->
+  <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js" async></script>
+  <style>
+    :root {
+      --bg-dark: #07120c;
+      --panel: rgba(10, 24, 17, 0.9);
+      --border: rgba(255, 255, 255, 0.14);
+      --gold: #ffd54f;
+      --green: #22c55e;
+      --red: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-dark);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #game-shell {
+      position: relative;
+      width: 100%;
+      max-width: 460px;
+      height: 100%;
+      max-height: 920px;
+      background: #0b2416;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+    }
+
+    @media (min-width: 520px) {
+      #game-shell {
+        height: 94vh;
+        border-radius: 24px;
+        border: 1px solid var(--border);
+      }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hud-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      pointer-events: auto;
+      background: rgba(7, 18, 12, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      backdrop-filter: blur(6px);
+    }
+
+    .pill-gold {
+      color: var(--gold);
+      border-color: rgba(255, 213, 79, 0.35);
+    }
+
+    .pill-streak.hot {
+      color: #fb923c;
+      border-color: rgba(251, 146, 60, 0.55);
+    }
+
+    .balls-left {
+      display: flex;
+      gap: 5px;
+      padding-left: 2px;
+    }
+
+    .ball-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+    }
+
+    .ball-dot.used-goal {
+      background: var(--green);
+      border-color: #86efac;
+    }
+
+    .ball-dot.used-miss {
+      background: var(--red);
+      border-color: #fca5a5;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(7, 18, 12, 0.82);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .icon-btn.ad-gear {
+      color: var(--gold);
+      border-color: rgba(255, 213, 79, 0.4);
+      display: none;
+    }
+
+    body.ad-debug .icon-btn.ad-gear {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* Bottom controls */
+    #bottom-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 16px;
+      padding: 0 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    #swipe-hint {
+      background: rgba(7, 18, 12, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .btn {
+      pointer-events: auto;
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(34, 197, 94, 0.3);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #ffd54f, #f59e0b);
+      color: #111827;
+      box-shadow: 0 10px 24px rgba(245, 158, 11, 0.25);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 13, 9, 0.84);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+
+    .overlay.active {
+      display: flex;
+    }
+
+    .card {
+      width: 100%;
+      max-height: 88%;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .badge {
+      align-self: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      background: rgba(255, 213, 79, 0.16);
+      color: var(--gold);
+      border: 1px solid rgba(255, 213, 79, 0.35);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.1;
+      font-weight: 950;
+    }
+
+    .sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 10px 6px;
+    }
+
+    .stat-val {
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--gold);
+    }
+
+    .stat-lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .shop-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      text-align: left;
+    }
+
+    .skin-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .skin-card.equipped {
+      border-color: var(--gold);
+    }
+
+    .skin-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      flex-shrink: 0;
+    }
+
+    .skin-btn {
+      width: 100%;
+      padding: 6px;
+      border-radius: 9px;
+      border: none;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    .skin-btn.buy {
+      background: var(--gold);
+      color: #111827;
+    }
+
+    /* Ad Overlay */
+    #ad-overlay {
+      z-index: 50;
+    }
+
+    .ad-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px dashed rgba(255, 213, 79, 0.45);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .ad-timer {
+      font-size: 38px;
+      font-weight: 950;
+      color: var(--gold);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ffd54f, #f97316);
+      transition: width 0.1s linear;
+    }
+
+    /* Dev Ad Drawer (enabled only with ?addebug=1) */
+    #ad-drawer {
+      position: absolute;
+      top: 64px;
+      right: 12px;
+      width: min(300px, calc(100% - 24px));
+      background: rgba(7, 16, 12, 0.96);
+      border: 1px solid rgba(255, 213, 79, 0.35);
+      border-radius: 16px;
+      padding: 12px;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 11px;
+    }
+
+    #ad-drawer.open {
+      display: flex;
+    }
+
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 900;
+      color: var(--gold);
+    }
+
+    .drawer-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .drawer-row label {
+      color: var(--muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .drawer-row select,
+    .drawer-row input {
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 11px;
+    }
+
+    .drawer-meta {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 7px;
+      border-radius: 10px;
+    }
+
+    .drawer-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .drawer-actions button {
+      padding: 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .drawer-log {
+      max-height: 74px;
+      overflow-y: auto;
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 8px;
+      padding: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      color: #86efac;
+      white-space: pre-line;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div class="hud-col">
+        <div class="hud-row">
+          <div class="pill">⚽ <span id="hud-score">0</span></div>
+          <div class="pill pill-streak" id="hud-streak-pill">🔥 <span id="hud-streak">0</span></div>
+        </div>
+        <div class="balls-left" id="balls-left">
+          <div class="ball-dot"></div>
+          <div class="ball-dot"></div>
+          <div class="ball-dot"></div>
+          <div class="ball-dot"></div>
+          <div class="ball-dot"></div>
+        </div>
+      </div>
+
+      <div class="hud-col" style="align-items: flex-end;">
+        <div class="hud-row">
+          <div class="pill pill-gold">🪙 <span id="hud-coins">0</span></div>
+          <button class="icon-btn ad-gear" id="btn-ad-debug" title="Ad Adapter Config">Ads ⚙</button>
+          <button class="icon-btn" id="btn-mute" title="Toggle Sound">🔊</button>
+        </div>
+        <div class="pill" id="hud-ad-cap" style="font-size:11px; padding:4px 9px; color:#86efac;">🎬 5/5 left</div>
+      </div>
+    </div>
+
+    <!-- Dev / Ad Config Drawer (visible only with ?addebug=1) -->
+    <aside id="ad-drawer">
+      <div class="drawer-head">
+        <span>AdAdapter Config</span>
+        <button id="btn-ad-debug-close" style="background:none;border:none;color:#fff;font-weight:900;cursor:pointer;">✕</button>
+      </div>
+      <div class="drawer-row">
+        <label for="ad-provider-select">Provider</label>
+        <select id="ad-provider-select">
+          <option value="gamepix">gamepix (GamePix.rewardAd)</option>
+          <option value="test">test (Simulated Countdown)</option>
+          <option value="poki">poki (PokiSDK.rewardedBreak)</option>
+          <option value="gamemonetize">gamemonetize (sdk.showBanner)</option>
+          <option value="custom">custom (Global Callback Hook)</option>
+        </select>
+      </div>
+      <div class="drawer-row" id="ad-custom-row" style="display:none;">
+        <label for="ad-custom-hook">Custom Hook Name</label>
+        <input id="ad-custom-hook" type="text" placeholder="window.FlickPenaltyAdHook" />
+      </div>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <input type="checkbox" id="ad-fallback-toggle" checked />
+        Fallback to 'test' on offline / SDK error
+      </label>
+      <div class="drawer-meta">
+        <div>Cap: <strong id="dbg-cap">0/5</strong></div>
+        <div>Cooldown: <strong id="dbg-cd">0s</strong></div>
+        <div>Online: <strong id="dbg-online">yes</strong></div>
+        <div>Active: <strong id="dbg-active">gamepix</strong></div>
+      </div>
+      <div class="drawer-actions">
+        <button id="dbg-sim-reward" style="color:#86efac;">Reward</button>
+        <button id="dbg-sim-dismiss" style="color:#fde047;">Dismiss</button>
+        <button id="dbg-sim-error" style="color:#fca5a5;">Error</button>
+      </div>
+      <div class="drawer-log" id="ad-dbg-log">Adapter ready.</div>
+    </aside>
+
+    <!-- Bottom Hint / Retake -->
+    <div id="bottom-bar">
+      <div id="swipe-hint">Swipe up &amp; curve across the ball to bend it!</div>
+      <button class="btn btn-gold" id="btn-retake-ad" style="display:none; max-width:320px;">
+        🎬 Watch Ad to Retake Shot
+      </button>
+    </div>
+
+    <!-- Start Overlay -->
+    <div class="overlay active" id="start-overlay">
+      <div class="card">
+        <div class="badge">GamePix Ready</div>
+        <h1>Flick Penalty Pro</h1>
+        <p class="sub">Curve free-kicks past a diving keeper, build streaks, unlock balls, and compete for your best score.</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="start-best">0</div>
+            <div class="stat-lbl">Best</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="start-coins">0</div>
+            <div class="stat-lbl">Coins</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="start-level">1</div>
+            <div class="stat-lbl">Keeper Lv</div>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="btn-start">Kick Off (5 Shots)</button>
+      </div>
+    </div>
+
+    <!-- Round End Overlay -->
+    <div class="overlay" id="end-overlay">
+      <div class="card">
+        <div class="badge" id="end-title">ROUND OVER</div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="end-score">0</div>
+            <div class="stat-lbl">Goals</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="end-best">0</div>
+            <div class="stat-lbl">Best</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="end-coins">0</div>
+            <div class="stat-lbl">Coins</div>
+          </div>
+        </div>
+        <button class="btn btn-gold" id="btn-watch-ad-coins">🎬 Watch Ad: +50 Coins (5 left)</button>
+        <div class="shop-list" id="shop-list"></div>
+        <button class="btn btn-primary" id="btn-play-again">Play Again</button>
+      </div>
+    </div>
+
+    <!-- Rewarded Ad Overlay (Test Fallback) -->
+    <div class="overlay" id="ad-overlay">
+      <div class="card">
+        <div class="badge" id="ad-badge">Test Ad</div>
+        <h1 style="font-size:21px;" id="ad-title">Sponsor Reward</h1>
+        <p class="sub" id="ad-desc">Watch until the timer finishes to earn your reward.</p>
+        <div class="ad-box">
+          <div style="font-size:11px;color:#94a3b8;text-transform:uppercase;" id="ad-provider-label">Simulated Rewarded Ad</div>
+          <div class="ad-timer" id="ad-timer">3</div>
+          <div class="progress-track">
+            <div class="progress-fill" id="ad-progress-fill"></div>
+          </div>
+        </div>
+        <button class="btn btn-secondary" id="btn-ad-cancel">Close (No Reward)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // Enable the dev ad drawer only when ?addebug=1 is in the URL
+      const isAdDebug = new URLSearchParams(window.location.search).get("addebug") === "1";
+      if (isAdDebug) {
+        document.body.classList.add("ad-debug");
+      }
+
+      /* =====================================================================
+         1. STORAGE & BALL SKINS
+         ===================================================================== */
+      const SAVE_KEY = "flick_penalty_pro_save_v2";
+      const AD_CFG_KEY = "flick_penalty_pro_ad_v3";
+
+      const SKINS = [
+        { id: "classic", name: "Classic", cost: 0, color: "#ffffff", accent: "#111827" },
+        { id: "neon", name: "Neon Lime", cost: 100, color: "#a3e635", accent: "#14532d" },
+        { id: "gold", name: "Gold Cup", cost: 220, color: "#ffd54f", accent: "#92400e" },
+        { id: "plasma", name: "Plasma", cost: 360, color: "#38bdf8", accent: "#1e1b4b" }
+      ];
+
+      let saveData = {
+        coins: 50,
+        highScore: 0,
+        muted: false,
+        equippedSkin: "classic",
+        unlockedSkins: ["classic"]
+      };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            saveData = { ...saveData, ...parsed };
+            if (!Array.isArray(saveData.unlockedSkins)) saveData.unlockedSkins = ["classic"];
+          }
+        } catch (_) {}
+      }
+
+      function persistSave() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+        } catch (_) {}
+      }
+
+      loadSave();
+
+      /* =====================================================================
+         2. PLUGGABLE AD ADAPTER (gamepix, test, poki, gamemonetize, custom)
+         ===================================================================== */
+      const AD_SESSION_CAP = 5;
+      const AD_COOLDOWN_MS = 15000;
+
+      let adConfig = {
+        provider: "gamepix",
+        fallbackToTest: false,
+        customHookName: "window.FlickPenaltyAdHook"
+      };
+
+      function loadAdConfig() {
+        try {
+          const raw = localStorage.getItem(AD_CFG_KEY);
+          if (raw) adConfig = { ...adConfig, ...JSON.parse(raw) };
+        } catch (_) {}
+      }
+
+      function persistAdConfig() {
+        try {
+          localStorage.setItem(AD_CFG_KEY, JSON.stringify(adConfig));
+        } catch (_) {}
+      }
+
+      loadAdConfig();
+
+      class GamePixAdProvider {
+        constructor() { this.name = "gamepix"; }
+        isAvailable() {
+          return typeof window.GamePix === "object" && typeof window.GamePix.rewardAd === "function";
+        }
+        showRewarded(placement, hooks) {
+          if (!this.isAvailable()) return hooks.onError(new Error("GamePix SDK unavailable"));
+          hooks.onStart({ provider: this.name, placement });
+          Promise.resolve(window.GamePix.rewardAd())
+            .then((res) => {
+              if (res && res.success) {
+                hooks.onReward({ provider: this.name, placement });
+              } else {
+                hooks.onDismiss({ provider: this.name, reason: "not_completed" });
+              }
+            })
+            .catch((err) => hooks.onError(err || new Error("GamePix rewardAd error")));
+        }
+      }
+
+      class TestAdProvider {
+        constructor() {
+          this.name = "test";
+          this._timer = null;
+          this._hooks = null;
+        }
+        isAvailable() { return true; }
+        showRewarded(placement, hooks) {
+          const overlay = document.getElementById("ad-overlay");
+          const timerEl = document.getElementById("ad-timer");
+          const fillEl = document.getElementById("ad-progress-fill");
+          document.getElementById("ad-badge").textContent = `Test Ad · ${placement}`;
+          document.getElementById("ad-provider-label").textContent = "Simulated Ad (No Payout)";
+
+          this._hooks = hooks;
+          overlay.classList.add("active");
+          hooks.onStart({ provider: this.name, placement });
+
+          let elapsed = 0;
+          const duration = 3.0;
+          timerEl.textContent = "3";
+          fillEl.style.width = "0%";
+
+          clearInterval(this._timer);
+          this._timer = setInterval(() => {
+            elapsed += 0.1;
+            timerEl.textContent = String(Math.max(0, Math.ceil(duration - elapsed)));
+            fillEl.style.width = `${Math.min(100, (elapsed / duration) * 100)}%`;
+            if (elapsed >= duration) {
+              clearInterval(this._timer);
+              this._timer = null;
+              overlay.classList.remove("active");
+              const cb = this._hooks;
+              this._hooks = null;
+              if (cb) cb.onReward({ provider: this.name, placement });
+            }
+          }, 100);
+        }
+        cancelActive() {
+          if (this._timer) {
+            clearInterval(this._timer);
+            this._timer = null;
+          }
+          document.getElementById("ad-overlay").classList.remove("active");
+          const cb = this._hooks;
+          this._hooks = null;
+          if (cb) cb.onDismiss({ provider: this.name, reason: "closed_early" });
+        }
+      }
+
+      class PokiAdProvider {
+        constructor() { this.name = "poki"; }
+        isAvailable() {
+          return typeof window.PokiSDK === "object" && typeof window.PokiSDK.rewardedBreak === "function";
+        }
+        showRewarded(placement, hooks) {
+          if (!this.isAvailable()) return hooks.onError(new Error("PokiSDK unavailable"));
+          hooks.onStart({ provider: this.name, placement });
+          Promise.resolve(window.PokiSDK.rewardedBreak())
+            .then((ok) => ok ? hooks.onReward({ provider: this.name, placement }) : hooks.onDismiss({ provider: this.name }))
+            .catch((err) => hooks.onError(err || new Error("Poki error")));
+        }
+      }
+
+      class GameMonetizeAdProvider {
+        constructor() { this.name = "gamemonetize"; }
+        isAvailable() {
+          return typeof window.sdk === "object" && typeof window.sdk.showBanner === "function";
+        }
+        showRewarded(placement, hooks) {
+          if (!this.isAvailable()) return hooks.onError(new Error("GameMonetize SDK unavailable"));
+          hooks.onStart({ provider: this.name, placement });
+          try {
+            window.onGameMonetizeReward = () => hooks.onReward({ provider: this.name, placement });
+            window.sdk.showBanner();
+          } catch (err) {
+            hooks.onError(err);
+          }
+        }
+      }
+
+      class CustomAdProvider {
+        constructor() { this.name = "custom"; }
+        resolveHook() {
+          const name = (adConfig.customHookName || "").trim();
+          if (!name) return null;
+          const parts = name.replace(/^window\./, "").split(".");
+          let cur = window;
+          for (const p of parts) {
+            if (!cur || typeof cur !== "object") return null;
+            cur = cur[p];
+          }
+          return typeof cur === "function" ? cur : null;
+        }
+        isAvailable() { return Boolean(this.resolveHook()); }
+        showRewarded(placement, hooks) {
+          const fn = this.resolveHook();
+          if (!fn) return hooks.onError(new Error("Custom hook not found"));
+          hooks.onStart({ provider: this.name, placement });
+          try {
+            fn({
+              placement,
+              onReward: () => hooks.onReward({ provider: this.name, placement }),
+              onDismiss: (reason) => hooks.onDismiss({ provider: this.name, reason }),
+              onError: (err) => hooks.onError(err || new Error("Custom error"))
+            });
+          } catch (err) {
+            hooks.onError(err);
+          }
+        }
+      }
+
+      class AdAdapter {
+        constructor(sessionCap = AD_SESSION_CAP, cooldownMs = AD_COOLDOWN_MS) {
+          this.sessionCap = sessionCap;
+          this.cooldownMs = cooldownMs;
+          this.providers = new Map();
+          this.shownThisSession = 0;
+          this.lastAdTimestamp = 0;
+          this.inFlight = false;
+          this.lastUsedProvider = "gamepix";
+          this.logs = [];
+          this._forcedOutcome = null;
+        }
+        register(p) { this.providers.set(p.name, p); }
+        log(msg) {
+          const t = new Date().toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          this.logs.unshift(`[${t}] ${msg}`);
+          if (this.logs.length > 16) this.logs.pop();
+          renderAdDebugUI();
+        }
+        getCooldownRemainingMs() {
+          if (!this.lastAdTimestamp) return 0;
+          return Math.max(0, this.cooldownMs - (Date.now() - this.lastAdTimestamp));
+        }
+        getRemainingAds() {
+          return Math.max(0, this.sessionCap - this.shownThisSession);
+        }
+        canShowAd() {
+          if (this.inFlight) return { ok: false, reason: "Ad playing" };
+          if (this.getRemainingAds() <= 0) return { ok: false, reason: "Session cap reached" };
+          const cd = this.getCooldownRemainingMs();
+          if (cd > 0) return { ok: false, reason: `Wait ${Math.ceil(cd / 1000)}s` };
+          return { ok: true, reason: "ready" };
+        }
+        setForcedOutcome(outcome) {
+          this._forcedOutcome = outcome;
+          this.log(`Forced next: ${outcome}`);
+        }
+        showRewarded(placement, callbacks = {}) {
+          const check = this.canShowAd();
+          if (!check.ok) {
+            this.log(`Blocked: ${check.reason}`);
+            if (callbacks.onError) callbacks.onError(new Error(check.reason));
+            return;
+          }
+
+          let provider = this.providers.get(adConfig.provider) || this.providers.get("test");
+          const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+
+          if (provider.name !== "test" && (offline || !provider.isAvailable())) {
+            this.log(`${provider.name} unavailable -> fallback test`);
+            if (adConfig.fallbackToTest) provider = this.providers.get("test");
+            else {
+              if (callbacks.onError) callbacks.onError(new Error("SDK unavailable"));
+              return;
+            }
+          }
+
+          this.inFlight = true;
+          this.lastUsedProvider = provider.name;
+          let settled = false;
+
+          const settle = (type, payload) => {
+            if (settled) return;
+            settled = true;
+            this.inFlight = false;
+            if (type === "reward") {
+              this.shownThisSession++;
+              this.lastAdTimestamp = Date.now();
+              this.log(`onReward (${provider.name})`);
+              if (callbacks.onReward) callbacks.onReward(payload);
+            } else if (type === "dismiss") {
+              this.log(`onDismiss (${provider.name})`);
+              if (callbacks.onDismiss) callbacks.onDismiss(payload);
+            } else {
+              this.log(`onError (${provider.name})`);
+              if (callbacks.onError) callbacks.onError(payload);
+            }
+            updateHUD();
+            renderAdDebugUI();
+          };
+
+          const hooks = {
+            onStart: (info) => {
+              this.log(`onStart (${provider.name}, ${placement})`);
+              if (callbacks.onStart) callbacks.onStart(info);
+            },
+            onReward: (info) => settle("reward", info),
+            onDismiss: (info) => settle("dismiss", info),
+            onError: (err) => {
+              if (provider.name !== "test" && adConfig.fallbackToTest) {
+                this.log("Error -> fallback test");
+                const testP = this.providers.get("test");
+                this.lastUsedProvider = "test";
+                testP.showRewarded(placement, {
+                  onStart: callbacks.onStart,
+                  onReward: (info) => settle("reward", info),
+                  onDismiss: (info) => settle("dismiss", info),
+                  onError: (e) => settle("error", e)
+                });
+                return;
+              }
+              settle("error", err);
+            }
+          };
+
+          if (this._forcedOutcome) {
+            const forced = this._forcedOutcome;
+            this._forcedOutcome = null;
+            hooks.onStart({ provider: provider.name, placement, forced: true });
+            if (forced === "reward") hooks.onReward({ provider: provider.name, placement });
+            else if (forced === "dismiss") hooks.onDismiss({ provider: provider.name, reason: "forced" });
+            else hooks.onError(new Error("Forced error"));
+            return;
+          }
+
+          provider.showRewarded(placement, hooks);
+        }
+      }
+
+      const adAdapter = new AdAdapter();
+      const testProvider = new TestAdProvider();
+      adAdapter.register(new GamePixAdProvider());
+      adAdapter.register(testProvider);
+      adAdapter.register(new PokiAdProvider());
+      adAdapter.register(new GameMonetizeAdProvider());
+      adAdapter.register(new CustomAdProvider());
+
+      // Safe GamePix lifecycle helpers
+      function gpxUpdateScore(val) {
+        try {
+          if (window.GamePix && typeof window.GamePix.updateScore === "function") {
+            window.GamePix.updateScore(val);
+          }
+        } catch (_) {}
+      }
+      function gpxHappyMoment() {
+        try {
+          if (window.GamePix && typeof window.GamePix.happyMoment === "function") {
+            window.GamePix.happyMoment();
+          }
+        } catch (_) {}
+      }
+
+      /* =====================================================================
+         3. SYNTHESIZED SOUND ENGINE
+         ===================================================================== */
+      let audioCtx = null;
+      function beep(freq, duration = 0.12, type = "sine", vol = 0.08) {
+        if (saveData.muted) return;
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.value = vol;
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (_) {}
+      }
+
+      /* =====================================================================
+         4. GAME STATE & PHYSICS
+         ===================================================================== */
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      let W = 390, H = 700, DPR = 1;
+      let state = "menu"; // menu | aim | flying | result | roundEnd
+      let score = 0;
+      let streak = 0;
+      let shotsTaken = 0;
+      const MAX_SHOTS = 5;
+      let roundResults = [];
+      let retakeUsedThisRound = false;
+      let resultTimer = 0;
+      let resultText = "";
+      let resultColor = "#fff";
+
+      let goal = { x: 60, y: 155, w: 270, h: 115 };
+      let ball = { x: 195, y: 585, r: 17, vx: 0, vy: 0, curve: 0, z: 0, vz: 0, trail: [] };
+      let keeper = { x: 195, y: 232, w: 58, h: 66, targetX: 195, diveDir: 0 };
+
+      let dragging = false;
+      let swipePoints = [];
+      let popups = [];
+
+      function getKeeperLevel() {
+        return 1 + Math.floor(score / 3);
+      }
+
+      function addPopup(text, x, y, color = "#ffd54f") {
+        popups.push({ text, x, y, color, life: 1.0 });
+      }
+
+      function resize() {
+        const shell = document.getElementById("game-shell");
+        W = Math.max(300, shell.clientWidth || window.innerWidth);
+        H = Math.max(500, shell.clientHeight || window.innerHeight);
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        goal.w = Math.min(310, W * 0.74);
+        goal.x = (W - goal.w) / 2;
+        goal.y = Math.max(125, H * 0.19);
+        goal.h = Math.min(126, H * 0.17);
+
+        keeper.y = goal.y + goal.h - 24;
+        if (state === "aim" || state === "menu") {
+          resetBall();
+          resetKeeper();
+        }
+      }
+
+      function resetBall() {
+        ball.x = W / 2;
+        ball.y = H - Math.max(125, H * 0.19);
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.curve = 0;
+        ball.z = 0;
+        ball.vz = 0;
+        ball.trail = [];
+      }
+
+      function resetKeeper() {
+        keeper.x = W / 2;
+        keeper.targetX = W / 2;
+        keeper.diveDir = 0;
+      }
+
+      function startRound() {
+        score = 0;
+        streak = 0;
+        shotsTaken = 0;
+        roundResults = [];
+        retakeUsedThisRound = false;
+        state = "aim";
+        document.getElementById("start-overlay").classList.remove("active");
+        document.getElementById("end-overlay").classList.remove("active");
+        document.getElementById("btn-retake-ad").style.display = "none";
+        document.getElementById("swipe-hint").style.display = "block";
+        resetBall();
+        resetKeeper();
+        updateHUD();
+      }
+
+      function finishShot(outcome) {
+        state = "result";
+        resultTimer = 1.25;
+        shotsTaken++;
+        roundResults.push(outcome);
+
+        if (outcome === "goal") {
+          streak++;
+          score++;
+          gpxUpdateScore(score);
+          const bonus = 15 + Math.min(25, streak * 5);
+          saveData.coins += bonus;
+          if (score > saveData.highScore) saveData.highScore = score;
+          persistSave();
+          resultText = streak >= 3 ? `GOAL! 🔥 x${streak}` : "GOAL!";
+          resultColor = "#4ade80";
+          addPopup(`+${bonus} 🪙`, ball.x, ball.y - 24, "#ffd54f");
+          beep(660, 0.16, "triangle", 0.09);
+        } else {
+          streak = 0;
+          resultText = outcome === "saved" ? "SAVED!" : "WIDE!";
+          resultColor = "#f87171";
+          beep(190, 0.18, "sawtooth", 0.07);
+        }
+
+        updateHUD();
+
+        const retakeBtn = document.getElementById("btn-retake-ad");
+        const hintEl = document.getElementById("swipe-hint");
+        if (outcome !== "goal" && !retakeUsedThisRound && adAdapter.canShowAd().ok) {
+          hintEl.style.display = "none";
+          retakeBtn.style.display = "block";
+        } else {
+          retakeBtn.style.display = "none";
+        }
+      }
+
+      function openRoundEnd() {
+        state = "roundEnd";
+        gpxHappyMoment();
+        document.getElementById("btn-retake-ad").style.display = "none";
+        document.getElementById("swipe-hint").style.display = "none";
+        document.getElementById("end-score").textContent = score;
+        document.getElementById("end-best").textContent = saveData.highScore;
+        document.getElementById("end-coins").textContent = saveData.coins;
+        document.getElementById("end-title").textContent = score > 0 && score >= saveData.highScore ? "NEW BEST!" : "ROUND OVER";
+        renderShop();
+        updateHUD();
+        document.getElementById("end-overlay").classList.add("active");
+      }
+
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+        return { x: pt.clientX - rect.left, y: pt.clientY - rect.top };
+      }
+
+      function onDown(e) {
+        if (state !== "aim") return;
+        dragging = true;
+        swipePoints = [getPointerPos(e)];
+      }
+
+      function onMove(e) {
+        if (!dragging || state !== "aim") return;
+        swipePoints.push(getPointerPos(e));
+        if (swipePoints.length > 24) swipePoints.shift();
+      }
+
+      function onUp() {
+        if (!dragging || state !== "aim") return;
+        dragging = false;
+        if (swipePoints.length < 2) return;
+
+        const start = swipePoints[0];
+        const end = swipePoints[swipePoints.length - 1];
+        const dy = start.y - end.y;
+        const dx = end.x - start.x;
+
+        if (dy < 28) {
+          swipePoints = [];
+          return;
+        }
+
+        const mid = swipePoints[Math.floor(swipePoints.length / 2)];
+        const lineX = start.x + (end.x - start.x) * 0.5;
+        const bend = (mid.x - lineX) * 0.045;
+
+        const power = Math.min(1.35, Math.max(0.75, dy / 190));
+        const targetX = goal.x + goal.w * 0.5 + dx * 0.72;
+        const flightTime = 0.62 / power;
+
+        ball.vx = (targetX - ball.x) / flightTime;
+        ball.vy = (goal.y + goal.h * 0.55 - ball.y) / flightTime;
+        ball.curve = Math.max(-260, Math.min(260, bend * 110));
+        ball.vz = 155 * power;
+
+        const lv = getKeeperLevel();
+        const bias = (Math.random() - 0.5) * Math.max(20, 140 - lv * 14);
+        keeper.targetX = Math.max(goal.x + 28, Math.min(goal.x + goal.w - 28, targetX + bias));
+        keeper.diveDir = keeper.targetX < keeper.x ? -1 : 1;
+
+        state = "flying";
+        document.getElementById("swipe-hint").style.display = "none";
+        beep(320, 0.08, "sine", 0.07);
+        swipePoints = [];
+      }
+
+      canvas.addEventListener("pointerdown", onDown);
+      canvas.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+
+      /* =====================================================================
+         5. RENDERING & LOOP
+         ===================================================================== */
+      function drawPitch() {
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, "#0b2e1d");
+        grad.addColorStop(0.32, "#14532d");
+        grad.addColorStop(1, "#166534");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        for (let i = 0; i < 6; i++) {
+          const y = goal.y + goal.h + i * ((H - goal.y - goal.h) / 6);
+          ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.04)";
+          ctx.fillRect(0, y, W, (H - goal.y - goal.h) / 6);
+        }
+
+        ctx.strokeStyle = "rgba(255,255,255,0.32)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.12, goal.y + goal.h);
+        ctx.lineTo(W * 0.04, H);
+        ctx.moveTo(W * 0.88, goal.y + goal.h);
+        ctx.lineTo(W * 0.96, H);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        ctx.fillRect(goal.x, goal.y, goal.w, goal.h);
+
+        ctx.strokeStyle = "rgba(255,255,255,0.22)";
+        ctx.lineWidth = 1;
+        for (let x = goal.x + 16; x < goal.x + goal.w; x += 16) {
+          ctx.beginPath();
+          ctx.moveTo(x, goal.y);
+          ctx.lineTo(x, goal.y + goal.h);
+          ctx.stroke();
+        }
+        for (let y = goal.y + 16; y < goal.y + goal.h; y += 16) {
+          ctx.beginPath();
+          ctx.moveTo(goal.x, y);
+          ctx.lineTo(goal.x + goal.w, y);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(goal.x, goal.y, goal.w, goal.h);
+      }
+
+      function drawKeeper() {
+        const tilt = keeper.diveDir * 0.28;
+        ctx.save();
+        ctx.translate(keeper.x, keeper.y);
+        ctx.rotate(tilt);
+
+        ctx.fillStyle = "#ffd54f";
+        ctx.beginPath();
+        ctx.arc(-32, -8, 9, 0, Math.PI * 2);
+        ctx.arc(32, -8, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.roundRect(-20, -24, 40, 44, 10);
+        ctx.fill();
+
+        ctx.fillStyle = "#fed7aa";
+        ctx.beginPath();
+        ctx.arc(0, -34, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawBall() {
+        const skin = SKINS.find((s) => s.id === saveData.equippedSkin) || SKINS[0];
+        const scale = Math.max(0.55, 1 - ball.z / 340);
+        const r = ball.r * scale;
+
+        for (let i = 0; i < ball.trail.length; i++) {
+          const p = ball.trail[i];
+          ctx.fillStyle = `rgba(255,255,255,${(i / ball.trail.length) * 0.25})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.beginPath();
+        ctx.ellipse(ball.x, ball.y + ball.z * 0.35 + r * 0.75, r * 0.9, r * 0.35, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = skin.color;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = skin.accent;
+        ctx.stroke();
+
+        ctx.fillStyle = skin.accent;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, r * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawSwipeArc() {
+        if (!dragging || swipePoints.length < 2) return;
+        ctx.strokeStyle = "#ffd54f";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(swipePoints[0].x, swipePoints[0].y);
+        for (let i = 1; i < swipePoints.length; i++) {
+          ctx.lineTo(swipePoints[i].x, swipePoints[i].y);
+        }
+        ctx.stroke();
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        const speed = 4.5 + getKeeperLevel() * 0.9;
+        keeper.x += (keeper.targetX - keeper.x) * Math.min(1, dt * speed);
+
+        if (state === "flying") {
+          ball.vx += ball.curve * dt;
+          ball.x += ball.vx * dt;
+          ball.y += ball.vy * dt;
+          ball.z = Math.max(0, ball.z + ball.vz * dt);
+          ball.vz -= 420 * dt;
+          ball.trail.push({ x: ball.x, y: ball.y });
+          if (ball.trail.length > 10) ball.trail.shift();
+
+          if (ball.y <= goal.y + goal.h * 0.65) {
+            const inGoalX = ball.x >= goal.x + 8 && ball.x <= goal.x + goal.w - 8;
+            const saved = inGoalX && Math.abs(ball.x - keeper.x) < 34 && ball.z < 115;
+            if (saved) finishShot("saved");
+            else if (inGoalX) finishShot("goal");
+            else finishShot("miss");
+          }
+        } else if (state === "result") {
+          resultTimer -= dt;
+          if (resultTimer <= 0) {
+            if (shotsTaken >= MAX_SHOTS) {
+              openRoundEnd();
+            } else {
+              state = "aim";
+              resetBall();
+              resetKeeper();
+              document.getElementById("swipe-hint").style.display = "block";
+            }
+          }
+        }
+
+        drawPitch();
+        drawKeeper();
+        drawBall();
+        drawSwipeArc();
+
+        if (state === "result") {
+          ctx.fillStyle = resultColor;
+          ctx.font = "900 34px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(resultText, W / 2, goal.y - 22);
+        }
+
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const p = popups[i];
+          p.y -= 36 * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            popups.splice(i, 1);
+            continue;
+          }
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.font = "900 18px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(p.text, p.x, p.y);
+          ctx.globalAlpha = 1;
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      /* =====================================================================
+         6. UI, SHOP & AD WIRING
+         ===================================================================== */
+      function updateHUD() {
+        document.getElementById("hud-score").textContent = score;
+        document.getElementById("hud-streak").textContent = streak;
+        document.getElementById("hud-coins").textContent = saveData.coins;
+        document.getElementById("start-best").textContent = saveData.highScore;
+        document.getElementById("start-coins").textContent = saveData.coins;
+        document.getElementById("start-level").textContent = getKeeperLevel();
+        document.getElementById("btn-mute").textContent = saveData.muted ? "🔇" : "🔊";
+
+        const pill = document.getElementById("hud-streak-pill");
+        pill.classList.toggle("hot", streak >= 3);
+
+        const dots = document.querySelectorAll("#balls-left .ball-dot");
+        dots.forEach((dot, i) => {
+          dot.className = "ball-dot";
+          if (i < roundResults.length) {
+            dot.classList.add(roundResults[i] === "goal" ? "used-goal" : "used-miss");
+          }
+        });
+
+        const rem = adAdapter.getRemainingAds();
+        const cd = Math.ceil(adAdapter.getCooldownRemainingMs() / 1000);
+        document.getElementById("hud-ad-cap").textContent = cd > 0 ? `⏳ ${cd}s · ${rem} left` : `🎬 ${rem}/${adAdapter.sessionCap} left`;
+
+        const check = adAdapter.canShowAd();
+        const coinBtn = document.getElementById("btn-watch-ad-coins");
+        coinBtn.disabled = !check.ok;
+        coinBtn.textContent = check.ok ? `🎬 Watch Ad: +50 Coins (${rem} left)` : `🎬 ${check.reason}`;
+      }
+
+      function renderShop() {
+        const list = document.getElementById("shop-list");
+        list.innerHTML = "";
+        SKINS.forEach((skin) => {
+          const owned = saveData.unlockedSkins.includes(skin.id);
+          const equipped = saveData.equippedSkin === skin.id;
+          const card = document.createElement("div");
+          card.className = `skin-card ${equipped ? "equipped" : ""}`;
+          card.innerHTML = `
+            <div class="skin-top">
+              <span class="swatch" style="background:${skin.color}"></span>
+              <span>${skin.name}</span>
+            </div>
+          `;
+          const btn = document.createElement("button");
+          btn.className = `skin-btn ${!owned ? "buy" : ""}`;
+          btn.textContent = equipped ? "Equipped" : owned ? "Equip" : `Buy ${skin.cost} 🪙`;
+          btn.disabled = equipped;
+          btn.addEventListener("click", () => {
+            if (owned) {
+              saveData.equippedSkin = skin.id;
+            } else if (saveData.coins >= skin.cost) {
+              saveData.coins -= skin.cost;
+              saveData.unlockedSkins.push(skin.id);
+              saveData.equippedSkin = skin.id;
+              beep(740, 0.12, "sine", 0.08);
+            }
+            persistSave();
+            updateHUD();
+            renderShop();
+          });
+          card.appendChild(btn);
+          list.appendChild(card);
+        });
+      }
+
+      function renderAdDebugUI() {
+        const sel = document.getElementById("ad-provider-select");
+        const fb = document.getElementById("ad-fallback-toggle");
+        const hook = document.getElementById("ad-custom-hook");
+        const row = document.getElementById("ad-custom-row");
+        if (!sel) return;
+
+        sel.value = adConfig.provider;
+        fb.checked = Boolean(adConfig.fallbackToTest);
+        hook.value = adConfig.customHookName || "";
+        row.style.display = adConfig.provider === "custom" ? "flex" : "none";
+
+        document.getElementById("dbg-cap").textContent = `${adAdapter.shownThisSession}/${adAdapter.sessionCap}`;
+        document.getElementById("dbg-cd").textContent = `${Math.ceil(adAdapter.getCooldownRemainingMs() / 1000)}s`;
+        document.getElementById("dbg-online").textContent = navigator.onLine === false ? "no" : "yes";
+        document.getElementById("dbg-active").textContent = adAdapter.lastUsedProvider;
+        document.getElementById("ad-dbg-log").textContent = adAdapter.logs.join("\n") || "Adapter ready.";
+      }
+
+      document.getElementById("btn-start").addEventListener("click", startRound);
+      document.getElementById("btn-play-again").addEventListener("click", startRound);
+      document.getElementById("btn-mute").addEventListener("click", () => {
+        saveData.muted = !saveData.muted;
+        persistSave();
+        updateHUD();
+      });
+
+      document.getElementById("btn-ad-debug").addEventListener("click", () => {
+        document.getElementById("ad-drawer").classList.toggle("open");
+        renderAdDebugUI();
+      });
+      document.getElementById("btn-ad-debug-close").addEventListener("click", () => {
+        document.getElementById("ad-drawer").classList.remove("open");
+      });
+      document.getElementById("ad-provider-select").addEventListener("change", (e) => {
+        adConfig.provider = e.target.value;
+        persistAdConfig();
+        adAdapter.log(`Provider -> ${adConfig.provider}`);
+        renderAdDebugUI();
+      });
+      document.getElementById("ad-fallback-toggle").addEventListener("change", (e) => {
+        adConfig.fallbackToTest = e.target.checked;
+        persistAdConfig();
+      });
+      document.getElementById("ad-custom-hook").addEventListener("input", (e) => {
+        adConfig.customHookName = e.target.value;
+        persistAdConfig();
+      });
+
+      document.getElementById("dbg-sim-reward").addEventListener("click", () => {
+        adAdapter.setForcedOutcome("reward");
+        document.getElementById("btn-watch-ad-coins").click();
+      });
+      document.getElementById("dbg-sim-dismiss").addEventListener("click", () => {
+        adAdapter.setForcedOutcome("dismiss");
+        document.getElementById("btn-watch-ad-coins").click();
+      });
+      document.getElementById("dbg-sim-error").addEventListener("click", () => {
+        adAdapter.setForcedOutcome("error");
+        document.getElementById("btn-watch-ad-coins").click();
+      });
+
+      document.getElementById("btn-ad-cancel").addEventListener("click", () => testProvider.cancelActive());
+
+      document.getElementById("btn-watch-ad-coins").addEventListener("click", () => {
+        adAdapter.showRewarded("round_end_coins", {
+          onStart: () => addPopup("Loading Ad...", W / 2, H * 0.45),
+          onReward: () => {
+            saveData.coins += 50;
+            persistSave();
+            document.getElementById("end-coins").textContent = saveData.coins;
+            renderShop();
+            updateHUD();
+            addPopup("+50 🪙", W / 2, H * 0.45, "#ffd54f");
+            beep(880, 0.14, "triangle", 0.09);
+          },
+          onDismiss: () => addPopup("Ad closed early", W / 2, H * 0.45, "#cbd5e1"),
+          onError: (err) => addPopup(err.message || "Ad error", W / 2, H * 0.45, "#fca5a5")
+        });
+      });
+
+      document.getElementById("btn-retake-ad").addEventListener("click", () => {
+        const prevTimer = resultTimer;
+        resultTimer = 99;
+        adAdapter.showRewarded("shot_retake", {
+          onStart: () => addPopup("Loading Ad...", W / 2, H * 0.45),
+          onReward: () => {
+            retakeUsedThisRound = true;
+            shotsTaken = Math.max(0, shotsTaken - 1);
+            roundResults.pop();
+            state = "aim";
+            resetBall();
+            resetKeeper();
+            updateHUD();
+            document.getElementById("btn-retake-ad").style.display = "none";
+            document.getElementById("swipe-hint").style.display = "block";
+            addPopup("RETAKE!", W / 2, H * 0.55, "#ffd54f");
+          },
+          onDismiss: () => {
+            resultTimer = Math.min(prevTimer, 0.8);
+            addPopup("No retake", W / 2, H * 0.45, "#cbd5e1");
+          },
+          onError: (err) => {
+            resultTimer = Math.min(prevTimer, 0.8);
+            addPopup(err.message || "Ad error", W / 2, H * 0.45, "#fca5a5");
+          }
+        });
+      });
+
+      setInterval(() => {
+        if (adAdapter.getCooldownRemainingMs() > 0 || document.getElementById("ad-drawer").classList.contains("open")) {
+          updateHUD();
+          renderAdDebugUI();
+        }
+      }, 1000);
+
+      window.addEventListener("resize", resize);
+      resize();
+      renderShop();
+      renderAdDebugUI();
+      updateHUD();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
